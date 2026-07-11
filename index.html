@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>لوحة التحكم – Soie Admin</title>
+
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+    <!-- Firebase SDKs (no Auth) -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-app-compat.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-database-compat.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.0/firebase-storage-compat.js">
+    </script>
+
+    <style>
+        /* ================================================================
+                   ADMIN STYLES – No Orders
+                   ================================================================ */
+        :root {
+            --primary: #6b3e2a;
+            --primary-light: #8a5a44;
+            --primary-dark: #4a2c1a;
+            --gold: #c9a96e;
+            --white: #ffffff;
+            --off-white: #f8f5f0;
+            --light-gray: #f0ece6;
+            --mid-gray: #d5cec6;
+            --dark: #1f1a16;
+            --text-muted: #7a6f66;
+            --shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+            --radius: 12px;
+            --transition: 0.3s ease;
+            --font: 'Tajawal', sans-serif;
+            --sidebar-width: 260px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--off-white);
+            color: var(--dark);
+            min-height: 100vh;
+        }
+
+        /* ===== ADMIN LAYOUT ===== */
+        .admin-app {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: var(--sidebar-width);
+            background: var(--white);
+            border-left: 1px solid var(--light-gray);
+            padding: 20px 16px;
+            overflow-y: auto;
+            z-index: 100;
+            transition: transform var(--transition);
+            box-shadow: 2px 0 20px rgba(0, 0, 0, 0.02);
+        }
+        .sidebar .brand {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--primary);
+            font-family: 'Playfair Display', serif;
+            padding: 4px 8px 20px;
+            border-bottom: 1px solid var(--light-gray);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .sidebar .brand .close-sidebar {
+            display: none;
+            font-size: 1.3rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            background: none;
+            border: none;
+        }
+        .sidebar .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            color: var(--text-muted);
+            font-weight: 500;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition);
+            margin-bottom: 2px;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: right;
+            font-family: var(--font);
+        }
+        .sidebar .nav-item i {
+            width: 22px;
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            transition: var(--transition);
+        }
+        .sidebar .nav-item:hover {
+            background: var(--light-gray);
+            color: var(--dark);
+        }
+        .sidebar .nav-item:hover i {
+            color: var(--primary);
+        }
+        .sidebar .nav-item.active {
+            background: rgba(107, 62, 42, 0.07);
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .sidebar .nav-item.active i {
+            color: var(--primary);
+        }
+        .sidebar .nav-divider {
+            height: 1px;
+            background: var(--light-gray);
+            margin: 12px 8px;
+        }
+
+        /* Main content */
+        .main-content {
+            margin-right: var(--sidebar-width);
+            flex: 1;
+            padding: 24px 32px 40px;
+            min-height: 100vh;
+        }
+
+        /* Top header */
+        .top-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--light-gray);
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .top-header .page-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--dark);
+        }
+        .top-header .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .top-header .header-actions .admin-badge {
+            background: var(--light-gray);
+            padding: 6px 16px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .top-header .header-actions .hamburger-admin {
+            display: none;
+            font-size: 1.5rem;
+            color: var(--dark);
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 4px 8px;
+        }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: var(--white);
+            padding: 18px 20px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(0, 0, 0, 0.02);
+        }
+        .stat-card .stat-number {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+        .stat-card .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        .stat-card .stat-icon {
+            float: left;
+            font-size: 1.6rem;
+            color: var(--mid-gray);
+            opacity: 0.5;
+        }
+
+        /* Section panels */
+        .panel {
+            background: var(--white);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(0, 0, 0, 0.02);
+            padding: 20px 24px;
+            margin-bottom: 24px;
+        }
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .panel-header h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--dark);
+        }
+        .panel-header .btn {
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: var(--transition);
+            font-family: var(--font);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: var(--white);
+        }
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(107, 62, 42, 0.12);
+        }
+        .btn-danger {
+            background: #c0392b;
+            color: var(--white);
+        }
+        .btn-danger:hover {
+            background: #a93226;
+            transform: translateY(-2px);
+        }
+        .btn-success {
+            background: #27ae60;
+            color: var(--white);
+        }
+        .btn-success:hover {
+            background: #1e8449;
+            transform: translateY(-2px);
+        }
+        .btn-outline {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--mid-gray);
+        }
+        .btn-outline:hover {
+            background: var(--light-gray);
+        }
+        .btn-sm {
+            padding: 4px 12px;
+            font-size: 0.75rem;
+        }
+
+        /* Tables */
+        .table-wrap {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        table th {
+            text-align: right;
+            padding: 10px 12px;
+            border-bottom: 2px solid var(--light-gray);
+            font-weight: 600;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--light-gray);
+            vertical-align: middle;
+        }
+        table tr:hover td {
+            background: rgba(0, 0, 0, 0.01);
+        }
+        .table-img {
+            width: 48px;
+            height: 48px;
+            object-fit: cover;
+            border-radius: 6px;
+            background: var(--off-white);
+        }
+        .table-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .table-actions .btn {
+            padding: 4px 10px;
+            font-size: 0.7rem;
+            border-radius: 6px;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.35);
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            visibility: hidden;
+            transition: var(--transition);
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-box {
+            background: var(--white);
+            border-radius: var(--radius);
+            padding: 28px 32px;
+            max-width: 580px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.12);
+            transform: scale(0.96);
+            transition: var(--transition);
+        }
+        .modal-overlay.active .modal-box {
+            transform: scale(1);
+        }
+        .modal-box .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--light-gray);
+        }
+        .modal-box .modal-header h3 {
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+        .modal-box .modal-close {
+            font-size: 1.5rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            background: none;
+            border: none;
+            transition: var(--transition);
+        }
+        .modal-box .modal-close:hover {
+            transform: rotate(90deg);
+        }
+        .modal-box .form-group {
+            text-align: right;
+            margin-bottom: 14px;
+        }
+        .modal-box .form-group label {
+            display: block;
+            font-weight: 500;
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+            color: var(--dark);
+        }
+        .modal-box .form-group input,
+        .modal-box .form-group select,
+        .modal-box .form-group textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--mid-gray);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-family: var(--font);
+            transition: var(--transition);
+            background: var(--white);
+            color: var(--dark);
+        }
+        .modal-box .form-group input:focus,
+        .modal-box .form-group select:focus,
+        .modal-box .form-group textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(107, 62, 42, 0.06);
+        }
+        .modal-box .form-group textarea {
+            min-height: 60px;
+            resize: vertical;
+        }
+        .modal-box .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .modal-box .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+            justify-content: flex-end;
+        }
+        .modal-box .form-actions .btn {
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        /* Image preview in modal */
+        .image-preview-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .image-preview-area .preview-thumb {
+            width: 60px;
+            height: 60px;
+            border-radius: 6px;
+            object-fit: cover;
+            border: 1px solid var(--light-gray);
+            background: var(--off-white);
+        }
+        .image-preview-area .preview-thumb-wrap {
+            position: relative;
+            display: inline-block;
+        }
+        .image-preview-area .preview-thumb-wrap .remove-img {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #c0392b;
+            color: #fff;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 0.55rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: none;
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+        .empty-state i {
+            font-size: 2.4rem;
+            opacity: 0.3;
+            margin-bottom: 10px;
+        }
+        .empty-state p {
+            font-size: 0.95rem;
+        }
+
+        /* Toast */
+        .admin-toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-80px);
+            background: var(--white);
+            padding: 14px 28px;
+            border-radius: 10px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.10);
+            z-index: 300;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: transform 0.4s ease;
+            border-right: 4px solid var(--primary);
+            max-width: 90%;
+        }
+        .admin-toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+        .admin-toast.error {
+            border-right-color: #c0392b;
+        }
+        .admin-toast.success {
+            border-right-color: #27ae60;
+        }
+
+        /* Hide sections by default */
+        .section {
+            display: none;
+        }
+        .section.active {
+            display: block;
+        }
+
+        /* Spinner */
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--light-gray);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        .btn .spinner {
+            width: 14px;
+            height: 14px;
+            border-width: 2px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--mid-gray);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(100%);
+                width: 280px;
+            }
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            .sidebar .brand .close-sidebar {
+                display: block;
+            }
+            .main-content {
+                margin-right: 0;
+                padding: 16px 16px 30px;
+            }
+            .top-header .header-actions .hamburger-admin {
+                display: block;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+            .stat-card .stat-number {
+                font-size: 1.5rem;
+            }
+            .modal-box {
+                padding: 20px;
+                margin: 10px;
+            }
+            .modal-box .form-row {
+                grid-template-columns: 1fr;
+            }
+            .panel {
+                padding: 14px 16px;
+            }
+            .top-header .page-title {
+                font-size: 1.2rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+            .stat-card {
+                padding: 12px 14px;
+            }
+            .stat-card .stat-number {
+                font-size: 1.2rem;
+            }
+            .table-wrap table {
+                font-size: 0.75rem;
+            }
+            .table-wrap table th,
+            .table-wrap table td {
+                padding: 6px 8px;
+            }
+            .table-img {
+                width: 32px;
+                height: 32px;
+            }
+            .modal-box {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== TOAST ===== -->
+    <div class="admin-toast" id="adminToast">
+        <span id="toastMessage">تم بنجاح</span>
+    </div>
+
+    <!-- ===== ADMIN APP ===== -->
+    <div class="admin-app" id="adminApp">
+
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">
+                <span>Soie</span>
+                <button class="close-sidebar" id="closeSidebarBtn"><i class="fas fa-xmark"></i></button>
+            </div>
+            <nav>
+                <button class="nav-item active" data-section="dashboard"><i class="fas fa-chart-simple"></i> لوحة التحكم</button>
+                <button class="nav-item" data-section="products"><i class="fas fa-box"></i> المنتجات</button>
+                <button class="nav-item" data-section="categories"><i class="fas fa-tags"></i> التصنيفات</button>
+                <div class="nav-divider"></div>
+                <div class="nav-item" style="color:var(--text-muted);font-size:0.75rem;cursor:default;gap:6px;">
+                    <i class="fas fa-shield-alt" style="font-size:0.8rem;"></i> لوحة تحكم مفتوحة
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <h2 class="page-title" id="pageTitle">لوحة التحكم</h2>
+                <div class="header-actions">
+                    <span class="admin-badge"><i class="fas fa-user-shield"></i> مدير</span>
+                    <button class="hamburger-admin" id="hamburgerAdminBtn"><i class="fas fa-bars"></i></button>
+                </div>
+            </header>
+
+            <!-- ===== DASHBOARD ===== -->
+            <section class="section active" id="section-dashboard">
+                <div class="stats-grid" id="statsGrid">
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fas fa-box"></i></div>
+                        <div class="stat-number" id="statProducts">0</div>
+                        <div class="stat-label">إجمالي المنتجات</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fas fa-tags"></i></div>
+                        <div class="stat-number" id="statCategories">0</div>
+                        <div class="stat-label">التصنيفات</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fas fa-heart"></i></div>
+                        <div class="stat-number" id="statWishlist">0</div>
+                        <div class="stat-label">إجمالي المفضلة</div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>📊 ملخص سريع</h3>
+                    </div>
+                    <div style="padding:12px 0;color:var(--text-muted);">
+                        <p>مرحباً بك في لوحة تحكم Soie. يمكنك إدارة المنتجات والتصنيفات من القائمة الجانبية.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== PRODUCTS ===== -->
+            <section class="section" id="section-products">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>📦 المنتجات</h3>
+                        <button class="btn btn-primary" id="addProductBtn"><i class="fas fa-plus"></i> إضافة منتج</button>
+                    </div>
+                    <div class="table-wrap" id="productsTable">
+                        <p style="color:var(--text-muted);text-align:center;padding:20px;">جاري التحميل...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== CATEGORIES ===== -->
+            <section class="section" id="section-categories">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>🏷️ التصنيفات</h3>
+                        <button class="btn btn-primary" id="addCategoryBtn"><i class="fas fa-plus"></i> إضافة تصنيف</button>
+                    </div>
+                    <div class="table-wrap" id="categoriesTable">
+                        <p style="color:var(--text-muted);text-align:center;padding:20px;">جاري التحميل...</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ===== MODAL ===== -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-box" id="modalBox">
+            <div class="modal-header">
+                <h3 id="modalTitle">إضافة منتج</h3>
+                <button class="modal-close" id="modalClose"><i class="fas fa-xmark"></i></button>
+            </div>
+            <form id="modalForm">
+                <div id="modalBody">
+                    <!-- Dynamic content -->
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-outline" id="modalCancelBtn">إلغاء</button>
+                    <button type="submit" class="btn btn-primary" id="modalSubmitBtn">حفظ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================================================================
+    JAVASCRIPT – No Login, No Orders
+    ================================================================ -->
+    <script>
+        // ===== FIREBASE CONFIG =====
+        const firebaseConfig = {
+            apiKey: "AIzaSyABCDEFGHIJKLMNOPQRSTUVWXYZ12345678",
+            authDomain: "allura-1f714.firebaseapp.com",
+            databaseURL: "https://allura-1f714-default-rtdb.firebaseio.com",
+            projectId: "allura-1f714",
+            storageBucket: "allura-1f714.appspot.com",
+            messagingSenderId: "123456789012",
+            appId: "1:123456789012:web:abcdef1234567890abcdef"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const storage = firebase.storage();
+
+        // ===== STATE =====
+        let currentSection = 'dashboard';
+        let products = [];
+        let categories = [];
+        let editingProductId = null;
+        let editingCategoryId = null;
+        let tempImageUrls = [];
+        let imageFiles = [];
+
+        // ===== DOM REFS =====
+        const $ = id => document.getElementById(id);
+        const sidebar = $('sidebar');
+        const closeSidebarBtn = $('closeSidebarBtn');
+        const hamburgerAdminBtn = $('hamburgerAdminBtn');
+        const modalOverlay = $('modalOverlay');
+        const modalClose = $('modalClose');
+        const modalCancelBtn = $('modalCancelBtn');
+        const modalTitle = $('modalTitle');
+        const modalBody = $('modalBody');
+        const modalForm = $('modalForm');
+        const modalSubmitBtn = $('modalSubmitBtn');
+        const toast = $('adminToast');
+        const toastMessage = $('toastMessage');
+
+        // ================================================================
+        // INIT – Load data immediately
+        // ================================================================
+        loadData();
+
+        // ================================================================
+        // SIDEBAR
+        // ================================================================
+        document.querySelectorAll('.nav-item[data-section]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const section = btn.dataset.section;
+                document.querySelectorAll('.nav-item[data-section]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                switchSection(section);
+                if (window.innerWidth <= 768) closeSidebar();
+            });
+        });
+
+        function switchSection(section) {
+            currentSection = section;
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            const target = document.getElementById(`section-${section}`);
+            if (target) target.classList.add('active');
+            const titles = {
+                dashboard: 'لوحة التحكم',
+                products: 'المنتجات',
+                categories: 'التصنيفات'
+            };
+            document.getElementById('pageTitle').textContent = titles[section] || 'لوحة التحكم';
+            if (section === 'dashboard') renderDashboard();
+            if (section === 'products') renderProducts();
+            if (section === 'categories') renderCategories();
+        }
+
+        function openSidebar() { sidebar.classList.add('open'); }
+
+        function closeSidebar() { sidebar.classList.remove('open'); }
+
+        hamburgerAdminBtn.addEventListener('click', openSidebar);
+        closeSidebarBtn.addEventListener('click', closeSidebar);
+
+        // ================================================================
+        // TOAST
+        // ================================================================
+        let toastTimer;
+
+        function showToast(msg, type = 'success') {
+            toastMessage.textContent = msg;
+            toast.className = 'admin-toast';
+            if (type === 'error') toast.classList.add('error');
+            if (type === 'success') toast.classList.add('success');
+            toast.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+        }
+
+        // ================================================================
+        // MODAL
+        // ================================================================
+        function openModal(title, html, submitText = 'حفظ') {
+            modalTitle.textContent = title;
+            modalBody.innerHTML = html;
+            modalSubmitBtn.textContent = submitText;
+            modalOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            modalOverlay.classList.remove('active');
+            document.body.style.overflow = 'auto';
+            editingProductId = null;
+            editingCategoryId = null;
+            tempImageUrls = [];
+            imageFiles = [];
+        }
+
+        modalClose.addEventListener('click', closeModal);
+        modalCancelBtn.addEventListener('click', closeModal);
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) closeModal();
+        });
+
+        // ================================================================
+        // DATA LOADING
+        // ================================================================
+        function loadData() {
+            loadProducts();
+            loadCategories();
+        }
+
+        // ----- PRODUCTS -----
+        function loadProducts() {
+            database.ref('products').on('value', (snap) => {
+                products = [];
+                snap.forEach(child => {
+                    products.push({ id: child.key, ...child.val() });
+                });
+                if (currentSection === 'products') renderProducts();
+                if (currentSection === 'dashboard') renderDashboard();
+                updateStats();
+            });
+        }
+
+        // ----- CATEGORIES -----
+        function loadCategories() {
+            database.ref('categories').on('value', (snap) => {
+                categories = [];
+                snap.forEach(child => {
+                    categories.push({ id: child.key, name: child.val().name });
+                });
+                if (currentSection === 'categories') renderCategories();
+                if (currentSection === 'dashboard') renderDashboard();
+                updateStats();
+            });
+        }
+
+        // ================================================================
+        // STATS
+        // ================================================================
+        function updateStats() {
+            document.getElementById('statProducts').textContent = products.length;
+            document.getElementById('statCategories').textContent = categories.length;
+            let wishlist = JSON.parse(localStorage.getItem('wishlist')) || [];
+            document.getElementById('statWishlist').textContent = wishlist.length;
+        }
+
+        // ================================================================
+        // DASHBOARD (no orders)
+        // ================================================================
+        function renderDashboard() {
+            // Nothing dynamic needed, stats already update
+        }
+
+        // ================================================================
+        // PRODUCTS CRUD
+        // ================================================================
+        function renderProducts() {
+            const container = document.getElementById('productsTable');
+            if (!products.length) {
+                container.innerHTML =
+                    `<div class="empty-state"><i class="fas fa-box"></i><p>لا توجد منتجات. أضف منتجاً جديداً!</p></div>`;
+                return;
+            }
+            let html = `<table>
+                <thead><tr><th>الصورة</th><th>الاسم</th><th>السعر</th><th>التصنيف</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>`;
+            products.forEach(p => {
+                const img = p.images && p.images.length ? p.images[0] : '';
+                const status = p.soldOut ? 'غير متوفر' : 'متوفر';
+                const statusColor = p.soldOut ? '#c0392b' : '#27ae60';
+                html += `<tr>
+                    <td><img src="${img}" alt="${p.name}" class="table-img" onerror="this.src='https://via.placeholder.com/48x48?text=No+Image'" /></td>
+                    <td><strong>${p.name}</strong></td>
+                    <td>${p.price} ج.م</td>
+                    <td>${p.category || 'غير مصنف'}</td>
+                    <td><span style="color:${statusColor};font-weight:600;">${status}</span></td>
+                    <td>
+                        <div class="table-actions">
+                            <button class="btn btn-primary btn-sm" onclick="editProduct('${p.id}')"><i class="fas fa-pen"></i> تعديل</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')"><i class="fas fa-trash"></i> حذف</button>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        // Add Product
+        document.getElementById('addProductBtn').addEventListener('click', () => {
+            editingProductId = null;
+            tempImageUrls = [];
+            imageFiles = [];
+            const categoryOptions = categories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+            const html = `
+                <div class="form-group">
+                    <label>اسم المنتج</label>
+                    <input type="text" id="prodName" required />
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>السعر (ج.م)</label>
+                        <input type="number" id="prodPrice" required min="0" step="0.01" />
+                    </div>
+                    <div class="form-group">
+                        <label>التصنيف</label>
+                        <select id="prodCategory">
+                            <option value="">اختر تصنيف</option>
+                            ${categoryOptions}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>الوصف</label>
+                    <textarea id="prodDesc" rows="2"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>خصم (%)</label>
+                        <input type="number" id="prodDiscount" min="0" max="100" value="0" />
+                    </div>
+                    <div class="form-group">
+                        <label>حالة المنتج</label>
+                        <select id="prodStatus">
+                            <option value="false">متوفر</option>
+                            <option value="true">غير متوفر</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>صور المنتج</label>
+                    <input type="file" id="prodImages" accept="image/*" multiple />
+                    <div class="image-preview-area" id="imagePreviewArea"></div>
+                    <small style="color:var(--text-muted);font-size:0.75rem;">يمكنك اختيار عدة صور</small>
+                </div>
+                <div class="form-group">
+                    <label>المجموعة (اختياري)</label>
+                    <input type="text" id="prodCollection" placeholder="مثل: مجموعة الشيفون" />
+                </div>
+            `;
+            openModal('إضافة منتج جديد', html, 'إضافة');
+            document.getElementById('prodImages').addEventListener('change', handleImageSelect);
+            modalForm.onsubmit = (e) => { e.preventDefault();
+                saveProduct(); };
+        });
+
+        // Edit Product
+        window.editProduct = function(id) {
+            const p = products.find(x => x.id === id);
+            if (!p) return;
+            editingProductId = id;
+            tempImageUrls = p.images || [];
+            imageFiles = [];
+
+            const categoryOptions = categories.map(c =>
+                `<option value="${c.name}" ${c.name === p.category ? 'selected' : ''}>${c.name}</option>`).join('');
+            const imgPreview = tempImageUrls.map(url =>
+                `<span class="preview-thumb-wrap"><img src="${url}" class="preview-thumb" /><button class="remove-img" onclick="removeTempImage('${url}')"><i class="fas fa-xmark"></i></button></span>`
+            ).join('');
+
+            const html = `
+                <div class="form-group">
+                    <label>اسم المنتج</label>
+                    <input type="text" id="prodName" value="${p.name}" required />
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>السعر (ج.م)</label>
+                        <input type="number" id="prodPrice" value="${p.price}" required min="0" step="0.01" />
+                    </div>
+                    <div class="form-group">
+                        <label>التصنيف</label>
+                        <select id="prodCategory">
+                            <option value="">اختر تصنيف</option>
+                            ${categoryOptions}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>الوصف</label>
+                    <textarea id="prodDesc" rows="2">${p.description || ''}</textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>خصم (%)</label>
+                        <input type="number" id="prodDiscount" min="0" max="100" value="${p.discountPercentage || 0}" />
+                    </div>
+                    <div class="form-group">
+                        <label>حالة المنتج</label>
+                        <select id="prodStatus">
+                            <option value="false" ${p.soldOut ? '' : 'selected'}>متوفر</option>
+                            <option value="true" ${p.soldOut ? 'selected' : ''}>غير متوفر</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>صور المنتج</label>
+                    <input type="file" id="prodImages" accept="image/*" multiple />
+                    <div class="image-preview-area" id="imagePreviewArea">${imgPreview}</div>
+                    <small style="color:var(--text-muted);font-size:0.75rem;">أضف صور جديدة لإضافتها</small>
+                </div>
+                <div class="form-group">
+                    <label>المجموعة (اختياري)</label>
+                    <input type="text" id="prodCollection" value="${p.collection || ''}" placeholder="مثل: مجموعة الشيفون" />
+                </div>
+            `;
+            openModal('تعديل المنتج', html, 'تحديث');
+            document.getElementById('prodImages').addEventListener('change', handleImageSelect);
+            modalForm.onsubmit = (e) => { e.preventDefault();
+                saveProduct(); };
+        };
+
+        // Handle image selection
+        function handleImageSelect(e) {
+            const files = e.target.files;
+            const area = document.getElementById('imagePreviewArea');
+            if (!area) return;
+            for (const f of files) {
+                imageFiles.push(f);
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const wrap = document.createElement('span');
+                    wrap.className = 'preview-thumb-wrap';
+                    wrap.innerHTML =
+                        `<img src="${ev.target.result}" class="preview-thumb" /><button class="remove-img" onclick="this.parentElement.remove(); imageFiles = imageFiles.filter(x => x !== f);"><i class="fas fa-xmark"></i></button>`;
+                    area.appendChild(wrap);
+                };
+                reader.readAsDataURL(f);
+            }
+            e.target.value = '';
+        }
+
+        window.removeTempImage = function(url) {
+            tempImageUrls = tempImageUrls.filter(u => u !== url);
+            const area = document.getElementById('imagePreviewArea');
+            if (area) {
+                const wraps = area.querySelectorAll('.preview-thumb-wrap');
+                wraps.forEach(w => {
+                    const img = w.querySelector('img');
+                    if (img && img.src === url) w.remove();
+                });
+            }
+        };
+
+        // Save product
+        async function saveProduct() {
+            const name = document.getElementById('prodName').value.trim();
+            const price = parseFloat(document.getElementById('prodPrice').value);
+            const category = document.getElementById('prodCategory').value;
+            const description = document.getElementById('prodDesc').value.trim();
+            const discount = parseInt(document.getElementById('prodDiscount').value) || 0;
+            const soldOut = document.getElementById('prodStatus').value === 'true';
+            const collection = document.getElementById('prodCollection').value.trim();
+
+            if (!name || isNaN(price) || price < 0) {
+                showToast('يرجى ملء جميع الحقول المطلوبة', 'error');
+                return;
+            }
+
+            modalSubmitBtn.disabled = true;
+            modalSubmitBtn.innerHTML = '<span class="spinner"></span> جاري الحفظ...';
+
+            try {
+                let finalImages = [...tempImageUrls];
+
+                // Upload new images
+                for (const file of imageFiles) {
+                    const path = `products/${Date.now()}_${file.name}`;
+                    const ref = storage.ref(path);
+                    const snap = await ref.put(file);
+                    const url = await snap.ref.getDownloadURL();
+                    finalImages.push(url);
+                }
+
+                const data = {
+                    name,
+                    price,
+                    category,
+                    description,
+                    discountPercentage: discount > 0 ? discount : 0,
+                    hasOffer: discount > 0,
+                    soldOut,
+                    collection: collection || 'Others',
+                    images: finalImages,
+                    updatedAt: firebase.database.ServerValue.TIMESTAMP
+                };
+
+                if (editingProductId) {
+                    await database.ref(`products/${editingProductId}`).update(data);
+                    showToast('تم تحديث المنتج بنجاح', 'success');
+                } else {
+                    data.createdAt = firebase.database.ServerValue.TIMESTAMP;
+                    await database.ref('products').push(data);
+                    showToast('تم إضافة المنتج بنجاح', 'success');
+                }
+                closeModal();
+            } catch (err) {
+                console.error(err);
+                showToast('حدث خطأ أثناء الحفظ', 'error');
+            } finally {
+                modalSubmitBtn.disabled = false;
+                modalSubmitBtn.textContent = editingProductId ? 'تحديث' : 'إضافة';
+            }
+        }
+
+        // Delete product
+        window.deleteProduct = function(id) {
+            if (!confirm('هل أنت متأكد من حذف هذا المنتج؟')) return;
+            database.ref(`products/${id}`).remove()
+                .then(() => showToast('تم حذف المنتج', 'success'))
+                .catch(() => showToast('خطأ في الحذف', 'error'));
+        };
+
+        // ================================================================
+        // CATEGORIES CRUD
+        // ================================================================
+        function renderCategories() {
+            const container = document.getElementById('categoriesTable');
+            if (!categories.length) {
+                container.innerHTML =
+                    `<div class="empty-state"><i class="fas fa-tags"></i><p>لا توجد تصنيفات. أضف تصنيفاً جديداً!</p></div>`;
+                return;
+            }
+            let html = `<table>
+                <thead><tr><th>#</th><th>اسم التصنيف</th><th>عدد المنتجات</th><th>الإجراءات</th></tr></thead><tbody>`;
+            categories.forEach((c, i) => {
+                const count = products.filter(p => p.category === c.name).length;
+                html += `<tr>
+                    <td>${i + 1}</td>
+                    <td><strong>${c.name}</strong></td>
+                    <td>${count}</td>
+                    <td>
+                        <div class="table-actions">
+                            <button class="btn btn-primary btn-sm" onclick="editCategory('${c.id}')"><i class="fas fa-pen"></i> تعديل</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteCategory('${c.id}')"><i class="fas fa-trash"></i> حذف</button>
+                        </div>
+                    </td>
+                </tr>`;
+            });
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        document.getElementById('addCategoryBtn').addEventListener('click', () => {
+            editingCategoryId = null;
+            const html = `
+                <div class="form-group">
+                    <label>اسم التصنيف</label>
+                    <input type="text" id="catName" required placeholder="مثل: شيفون" />
+                </div>
+            `;
+            openModal('إضافة تصنيف جديد', html, 'إضافة');
+            modalForm.onsubmit = (e) => { e.preventDefault();
+                saveCategory(); };
+        });
+
+        window.editCategory = function(id) {
+            const c = categories.find(x => x.id === id);
+            if (!c) return;
+            editingCategoryId = id;
+            const html = `
+                <div class="form-group">
+                    <label>اسم التصنيف</label>
+                    <input type="text" id="catName" value="${c.name}" required />
+                </div>
+            `;
+            openModal('تعديل التصنيف', html, 'تحديث');
+            modalForm.onsubmit = (e) => { e.preventDefault();
+                saveCategory(); };
+        };
+
+        async function saveCategory() {
+            const name = document.getElementById('catName').value.trim();
+            if (!name) { showToast('يرجى إدخال اسم التصنيف', 'error'); return; }
+
+            modalSubmitBtn.disabled = true;
+            modalSubmitBtn.innerHTML = '<span class="spinner"></span> جاري الحفظ...';
+
+            try {
+                if (editingCategoryId) {
+                    await database.ref(`categories/${editingCategoryId}`).update({ name });
+                    showToast('تم تحديث التصنيف', 'success');
+                } else {
+                    await database.ref('categories').push({ name });
+                    showToast('تم إضافة التصنيف', 'success');
+                }
+                closeModal();
+            } catch (err) {
+                showToast('خطأ في الحفظ', 'error');
+            } finally {
+                modalSubmitBtn.disabled = false;
+                modalSubmitBtn.textContent = editingCategoryId ? 'تحديث' : 'إضافة';
+            }
+        }
+
+        window.deleteCategory = function(id) {
+            if (!confirm('هل أنت متأكد من حذف هذا التصنيف؟')) return;
+            database.ref(`categories/${id}`).remove()
+                .then(() => showToast('تم حذف التصنيف', 'success'))
+                .catch(() => showToast('خطأ في الحذف', 'error'));
+        };
+
+        // ================================================================
+        // KEYBOARD SHORTCUTS
+        // ================================================================
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (modalOverlay.classList.contains('active')) closeModal();
+                if (sidebar.classList.contains('open')) closeSidebar();
+            }
+        });
+
+        // ================================================================
+        // INIT – Done
+        // ================================================================
+        console.log('✅ Soie Admin Panel loaded (No Login, No Orders)');
+        console.log('📌 Manage products and categories only.');
+    </script>
+
+</body>
+</html>
