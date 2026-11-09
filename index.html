@@ -664,6 +664,7 @@
             <header class="top-header">
                 <h2 class="page-title" id="pageTitle">لوحة التحكم</h2>
                 <div class="header-actions">
+                    <span class="admin-badge" id="connBadge"><i class="fas fa-circle" style="color:#e67e22;font-size:0.6rem;"></i> جاري الاتصال...</span>
                     <span class="admin-badge"><i class="fas fa-user-shield"></i> مدير</span>
                     <button class="hamburger-admin" id="hamburgerAdminBtn"><i class="fas fa-bars"></i></button>
                 </div>
@@ -750,6 +751,11 @@
     ================================================================ -->
     <script>
         // ===== FIREBASE CONFIG =====
+        // !!! IMPORTANT: replace these values with the REAL config from
+        // Firebase Console > Project settings > Your apps > Web app.
+        // apiKey / messagingSenderId / appId below look like placeholders.
+        // storageBucket must match the one shown in the console (newer projects
+        // use "<project-id>.firebasestorage.app").
         const firebaseConfig = {
             apiKey: "AIzaSyABCDEFGHIJKLMNOPQRSTUVWXYZ12345678",
             authDomain: "allura-1f714.firebaseapp.com",
@@ -763,6 +769,9 @@
         firebase.initializeApp(firebaseConfig);
         const database = firebase.database();
         const storage = firebase.storage();
+        // Do not retry forever when Storage is unreachable / not enabled
+        storage.setMaxUploadRetryTime(15000);
+        storage.setMaxOperationRetryTime(15000);
 
         // ===== STATE =====
         let currentSection = 'dashboard';
@@ -787,6 +796,87 @@
         const modalSubmitBtn = $('modalSubmitBtn');
         const toast = $('adminToast');
         const toastMessage = $('toastMessage');
+
+        // ===== HELPERS =====
+        let fileCounter = 0;
+
+        // Escape text before putting it inside HTML / attributes
+        function esc(s) {
+            return String(s ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Never wait forever: reject if a promise takes too long
+        function withTimeout(promise, ms, code, onTimeout) {
+            let timer;
+            const timeout = new Promise((_, reject) => {
+                timer = setTimeout(() => {
+                    if (onTimeout) { try { onTimeout(); } catch (e) {} }
+                    const err = new Error(code);
+                    err.code = code;
+                    reject(err);
+                }, ms);
+            });
+            return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+        }
+
+        // Resize + compress an image and return it as a data URL (works without Storage)
+        function compressImage(file, maxSize = 900, quality = 0.72) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('read-failed'));
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('image-failed'));
+                    img.onload = () => {
+                        let { width, height } = img;
+                        const ratio = Math.min(1, maxSize / Math.max(width, height));
+                        width = Math.round(width * ratio);
+                        height = Math.round(height * ratio);
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#fff';
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // Upload to Firebase Storage; if it fails or hangs, fall back to an inline compressed image
+        async function uploadImage(file) {
+            try {
+                const safeName = file.name.replace(/[^\w.\-]/g, '_');
+                const task = storage.ref(`products/${Date.now()}_${safeName}`).put(file);
+                const snap = await withTimeout(task, 20000, 'storage-timeout', () => task.cancel());
+                return await withTimeout(snap.ref.getDownloadURL(), 10000, 'storage-timeout');
+            } catch (err) {
+                console.warn('Storage upload failed, using inline image instead:', err);
+                return await compressImage(file);
+            }
+        }
+
+        function setSaving(on, text) {
+            modalSubmitBtn.disabled = on;
+            if (on) modalSubmitBtn.innerHTML = '<span class="spinner"></span> ' + (text || 'جاري الحفظ...');
+        }
+
+        // Realtime connection indicator
+        database.ref('.info/connected').on('value', (snap) => {
+            const badge = document.getElementById('connBadge');
+            if (!badge) return;
+            const ok = snap.val() === true;
+            badge.innerHTML = `<i class="fas fa-circle" style="color:${ok ? '#27ae60' : '#c0392b'};font-size:0.6rem;"></i> ${ok ? 'متصل' : 'غير متصل'}`;
+        });
 
         // ================================================================
         // INIT – Load data immediately
@@ -888,6 +978,9 @@
                 if (currentSection === 'products') renderProducts();
                 if (currentSection === 'dashboard') renderDashboard();
                 updateStats();
+            }, (err) => {
+                console.error('products read error:', err);
+                showToast('تعذر قراءة المنتجات: ' + (err.code || err.message), 'error');
             });
         }
 
@@ -901,6 +994,9 @@
                 if (currentSection === 'categories') renderCategories();
                 if (currentSection === 'dashboard') renderDashboard();
                 updateStats();
+            }, (err) => {
+                console.error('categories read error:', err);
+                showToast('تعذر قراءة التصنيفات: ' + (err.code || err.message), 'error');
             });
         }
 
@@ -938,10 +1034,10 @@
                 const status = p.soldOut ? 'غير متوفر' : 'متوفر';
                 const statusColor = p.soldOut ? '#c0392b' : '#27ae60';
                 html += `<tr>
-                    <td><img src="${img}" alt="${p.name}" class="table-img" onerror="this.src='https://via.placeholder.com/48x48?text=No+Image'" /></td>
-                    <td><strong>${p.name}</strong></td>
+                    <td><img src="${esc(img)}" alt="${esc(p.name)}" class="table-img" onerror="this.src='https://via.placeholder.com/48x48?text=No+Image'" /></td>
+                    <td><strong>${esc(p.name)}</strong></td>
                     <td>${p.price} ج.م</td>
-                    <td>${p.category || 'غير مصنف'}</td>
+                    <td>${esc(p.category) || 'غير مصنف'}</td>
                     <td><span style="color:${statusColor};font-weight:600;">${status}</span></td>
                     <td>
                         <div class="table-actions">
@@ -960,7 +1056,7 @@
             editingProductId = null;
             tempImageUrls = [];
             imageFiles = [];
-            const categoryOptions = categories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+            const categoryOptions = categories.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
             const html = `
                 <div class="form-group">
                     <label>اسم المنتج</label>
@@ -1008,7 +1104,7 @@
                 </div>
             `;
             openModal('إضافة منتج جديد', html, 'إضافة');
-            document.getElementById('prodImages').addEventListener('change', handleImageSelect);
+            setupImageArea();
             modalForm.onsubmit = (e) => { e.preventDefault();
                 saveProduct(); };
         });
@@ -1018,19 +1114,19 @@
             const p = products.find(x => x.id === id);
             if (!p) return;
             editingProductId = id;
-            tempImageUrls = p.images || [];
+            tempImageUrls = [...(p.images || [])];
             imageFiles = [];
 
             const categoryOptions = categories.map(c =>
-                `<option value="${c.name}" ${c.name === p.category ? 'selected' : ''}>${c.name}</option>`).join('');
+                `<option value="${esc(c.name)}" ${c.name === p.category ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
             const imgPreview = tempImageUrls.map(url =>
-                `<span class="preview-thumb-wrap"><img src="${url}" class="preview-thumb" /><button class="remove-img" onclick="removeTempImage('${url}')"><i class="fas fa-xmark"></i></button></span>`
+                `<span class="preview-thumb-wrap" data-url="${esc(url)}"><img src="${esc(url)}" class="preview-thumb" /><button type="button" class="remove-img"><i class="fas fa-xmark"></i></button></span>`
             ).join('');
 
             const html = `
                 <div class="form-group">
                     <label>اسم المنتج</label>
-                    <input type="text" id="prodName" value="${p.name}" required />
+                    <input type="text" id="prodName" value="${esc(p.name)}" required />
                 </div>
                 <div class="form-row">
                     <div class="form-group">
@@ -1047,7 +1143,7 @@
                 </div>
                 <div class="form-group">
                     <label>الوصف</label>
-                    <textarea id="prodDesc" rows="2">${p.description || ''}</textarea>
+                    <textarea id="prodDesc" rows="2">${esc(p.description)}</textarea>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
@@ -1070,46 +1166,51 @@
                 </div>
                 <div class="form-group">
                     <label>المجموعة (اختياري)</label>
-                    <input type="text" id="prodCollection" value="${p.collection || ''}" placeholder="مثل: مجموعة الشيفون" />
+                    <input type="text" id="prodCollection" value="${esc(p.collection)}" placeholder="مثل: مجموعة الشيفون" />
                 </div>
             `;
             openModal('تعديل المنتج', html, 'تحديث');
-            document.getElementById('prodImages').addEventListener('change', handleImageSelect);
+            setupImageArea();
             modalForm.onsubmit = (e) => { e.preventDefault();
                 saveProduct(); };
         };
 
+        // Image area: file input + remove buttons (event delegation)
+        function setupImageArea() {
+            const input = document.getElementById('prodImages');
+            const area = document.getElementById('imagePreviewArea');
+            input.addEventListener('change', handleImageSelect);
+            area.addEventListener('click', (e) => {
+                const btn = e.target.closest('.remove-img');
+                if (!btn) return;
+                e.preventDefault();
+                const wrap = btn.closest('.preview-thumb-wrap');
+                if (wrap.dataset.url) tempImageUrls = tempImageUrls.filter(u => u !== wrap.dataset.url);
+                if (wrap.dataset.fid) imageFiles = imageFiles.filter(x => String(x.id) !== wrap.dataset.fid);
+                wrap.remove();
+            });
+        }
+
         // Handle image selection
         function handleImageSelect(e) {
-            const files = e.target.files;
             const area = document.getElementById('imagePreviewArea');
             if (!area) return;
-            for (const f of files) {
-                imageFiles.push(f);
+            for (const f of Array.from(e.target.files)) {
+                const id = ++fileCounter;
+                imageFiles.push({ id, file: f });
                 const reader = new FileReader();
                 reader.onload = (ev) => {
                     const wrap = document.createElement('span');
                     wrap.className = 'preview-thumb-wrap';
+                    wrap.dataset.fid = id;
                     wrap.innerHTML =
-                        `<img src="${ev.target.result}" class="preview-thumb" /><button class="remove-img" onclick="this.parentElement.remove(); imageFiles = imageFiles.filter(x => x !== f);"><i class="fas fa-xmark"></i></button>`;
+                        `<img src="${ev.target.result}" class="preview-thumb" /><button type="button" class="remove-img"><i class="fas fa-xmark"></i></button>`;
                     area.appendChild(wrap);
                 };
                 reader.readAsDataURL(f);
             }
             e.target.value = '';
         }
-
-        window.removeTempImage = function(url) {
-            tempImageUrls = tempImageUrls.filter(u => u !== url);
-            const area = document.getElementById('imagePreviewArea');
-            if (area) {
-                const wraps = area.querySelectorAll('.preview-thumb-wrap');
-                wraps.forEach(w => {
-                    const img = w.querySelector('img');
-                    if (img && img.src === url) w.remove();
-                });
-            }
-        };
 
         // Save product
         async function saveProduct() {
@@ -1126,20 +1227,25 @@
                 return;
             }
 
-            modalSubmitBtn.disabled = true;
-            modalSubmitBtn.innerHTML = '<span class="spinner"></span> جاري الحفظ...';
+            const isEdit = !!editingProductId;
+            const editId = editingProductId;
+            const filesToUpload = [...imageFiles];
+            const keptImages = [...tempImageUrls];
+
+            setSaving(true, 'جاري الحفظ...');
 
             try {
-                let finalImages = [...tempImageUrls];
+                const finalImages = [...keptImages];
 
-                // Upload new images
-                for (const file of imageFiles) {
-                    const path = `products/${Date.now()}_${file.name}`;
-                    const ref = storage.ref(path);
-                    const snap = await ref.put(file);
-                    const url = await snap.ref.getDownloadURL();
-                    finalImages.push(url);
+                // Upload new images (never hangs: timeout + fallback)
+                let n = 0;
+                for (const item of filesToUpload) {
+                    n++;
+                    setSaving(true, `رفع الصورة ${n}/${filesToUpload.length}...`);
+                    finalImages.push(await uploadImage(item.file));
                 }
+
+                setSaving(true, 'جاري حفظ البيانات...');
 
                 const data = {
                     name,
@@ -1154,21 +1260,26 @@
                     updatedAt: firebase.database.ServerValue.TIMESTAMP
                 };
 
-                if (editingProductId) {
-                    await database.ref(`products/${editingProductId}`).update(data);
+                if (isEdit) {
+                    await withTimeout(database.ref(`products/${editId}`).update(data), 15000, 'db-timeout');
                     showToast('تم تحديث المنتج بنجاح', 'success');
                 } else {
                     data.createdAt = firebase.database.ServerValue.TIMESTAMP;
-                    await database.ref('products').push(data);
+                    await withTimeout(database.ref('products').push(data), 15000, 'db-timeout');
                     showToast('تم إضافة المنتج بنجاح', 'success');
                 }
                 closeModal();
             } catch (err) {
-                console.error(err);
-                showToast('حدث خطأ أثناء الحفظ', 'error');
+                console.error('Save product failed:', err);
+                let msg = 'حدث خطأ أثناء الحفظ';
+                if (err.code === 'db-timeout') msg = 'تعذر الاتصال بقاعدة البيانات. تحقق من الإنترنت وإعدادات Firebase (databaseURL)';
+                else if (String(err.code).includes('PERMISSION_DENIED') || /permission_denied/i.test(err.message || ''))
+                    msg = 'الصلاحيات مرفوضة: عدّل Rules في Realtime Database للسماح بالكتابة';
+                else if (err.message) msg += ': ' + err.message;
+                showToast(msg, 'error');
             } finally {
                 modalSubmitBtn.disabled = false;
-                modalSubmitBtn.textContent = editingProductId ? 'تحديث' : 'إضافة';
+                modalSubmitBtn.textContent = isEdit ? 'تحديث' : 'إضافة';
             }
         }
 
@@ -1196,7 +1307,7 @@
                 const count = products.filter(p => p.category === c.name).length;
                 html += `<tr>
                     <td>${i + 1}</td>
-                    <td><strong>${c.name}</strong></td>
+                    <td><strong>${esc(c.name)}</strong></td>
                     <td>${count}</td>
                     <td>
                         <div class="table-actions">
@@ -1230,7 +1341,7 @@
             const html = `
                 <div class="form-group">
                     <label>اسم التصنيف</label>
-                    <input type="text" id="catName" value="${c.name}" required />
+                    <input type="text" id="catName" value="${esc(c.name)}" required />
                 </div>
             `;
             openModal('تعديل التصنيف', html, 'تحديث');
@@ -1241,24 +1352,27 @@
         async function saveCategory() {
             const name = document.getElementById('catName').value.trim();
             if (!name) { showToast('يرجى إدخال اسم التصنيف', 'error'); return; }
+            const isEditCat = !!editingCategoryId;
+            const editCatId = editingCategoryId;
 
             modalSubmitBtn.disabled = true;
             modalSubmitBtn.innerHTML = '<span class="spinner"></span> جاري الحفظ...';
 
             try {
-                if (editingCategoryId) {
-                    await database.ref(`categories/${editingCategoryId}`).update({ name });
+                if (isEditCat) {
+                    await withTimeout(database.ref(`categories/${editCatId}`).update({ name }), 15000, 'db-timeout');
                     showToast('تم تحديث التصنيف', 'success');
                 } else {
-                    await database.ref('categories').push({ name });
+                    await withTimeout(database.ref('categories').push({ name }), 15000, 'db-timeout');
                     showToast('تم إضافة التصنيف', 'success');
                 }
                 closeModal();
             } catch (err) {
-                showToast('خطأ في الحفظ', 'error');
+                console.error(err);
+                showToast(err.code === 'db-timeout' ? 'تعذر الاتصال بقاعدة البيانات' : 'خطأ في الحفظ: ' + (err.message || ''), 'error');
             } finally {
                 modalSubmitBtn.disabled = false;
-                modalSubmitBtn.textContent = editingCategoryId ? 'تحديث' : 'إضافة';
+                modalSubmitBtn.textContent = isEditCat ? 'تحديث' : 'إضافة';
             }
         }
 
