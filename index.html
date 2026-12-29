@@ -2,11 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>لوحة التحكم – Soie Admin</title>
 
     <!-- Fonts & Icons -->
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&family=Playfair+Display:wght@800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 
     <!-- Firebase SDKs (no Auth) -->
@@ -577,72 +577,118 @@
             background: transparent;
         }
 
-        /* Responsive */
-        @media (max-width: 768px) {
-            .sidebar {
-                transform: translateX(100%);
-                width: 280px;
-            }
-            .sidebar.open {
-                transform: translateX(0);
-            }
-            .sidebar .brand .close-sidebar {
-                display: block;
-            }
-            .main-content {
-                margin-right: 0;
-                padding: 16px 16px 30px;
-            }
-            .top-header .header-actions .hamburger-admin {
-                display: block;
-            }
-            .stats-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 10px;
-            }
-            .stat-card .stat-number {
-                font-size: 1.5rem;
-            }
-            .modal-box {
-                padding: 20px;
-                margin: 10px;
-            }
-            .modal-box .form-row {
-                grid-template-columns: 1fr;
-            }
-            .panel {
-                padding: 14px 16px;
-            }
-            .top-header .page-title {
-                font-size: 1.2rem;
-            }
-        }
+        /* ===== Shared fixes ===== */
+        .table-actions .btn { border: none; cursor: pointer; font-family: var(--font); }
+        .td-price { white-space: nowrap; }
+        .main-content { min-width: 0; }
+        .bottom-nav { display: none; }
+        .admin-toast { visibility: hidden; transition: transform 0.4s ease, visibility 0.4s; width: max-content; text-align: center; }
+        .admin-toast.show { visibility: visible; }
+        td strong { overflow-wrap: anywhere; }
 
-        @media (max-width: 480px) {
-            .stats-grid {
-                grid-template-columns: 1fr 1fr;
-                gap: 8px;
+        /* ===== Phone & tablet: bottom bar + cards, no side menu ===== */
+        @media (max-width: 1024px) {
+            .sidebar { display: none; }
+            .main-content { margin-right: 0; padding: 0 12px calc(92px + env(safe-area-inset-bottom)); }
+
+            .top-header {
+                position: sticky; top: 0; z-index: 50; background: var(--off-white);
+                padding: 12px 0; margin-bottom: 14px; gap: 8px;
             }
-            .stat-card {
-                padding: 12px 14px;
+            .top-header .page-title { font-size: 1.25rem; }
+            .top-header .header-actions { gap: 6px; }
+            .top-header .header-actions .admin-badge { padding: 5px 10px; }
+
+            .bottom-nav {
+                display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+                background: var(--white); border-top: 1px solid var(--light-gray);
+                padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+                box-shadow: 0 -4px 20px rgba(0,0,0,0.06);
             }
-            .stat-card .stat-number {
-                font-size: 1.2rem;
+            .bottom-nav .nav-item {
+                flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+                min-height: 52px; justify-content: center; border: none; background: none;
+                border-radius: 10px; color: var(--text-muted); font: 500 0.8rem var(--font); cursor: pointer;
             }
-            .table-wrap table {
-                font-size: 0.75rem;
+            .bottom-nav .nav-item i { font-size: 1.2rem; }
+            .bottom-nav .nav-item.active { color: var(--primary); background: rgba(107,62,42,0.08); font-weight: 700; }
+
+            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+            .stat-card { padding: 14px; }
+            .stat-card .stat-number { font-size: 1.6rem; }
+            .stat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+            .panel { background: none; box-shadow: none; border: none; padding: 0; }
+            #section-dashboard .panel { background: var(--white); padding: 16px; box-shadow: var(--shadow); }
+            .panel-header .btn { width: 100%; justify-content: center; min-height: 48px; font-size: 1rem; }
+            .panel-header h3 { width: 100%; }
+
+            /* Tables become cards */
+            .table-wrap { overflow: visible; }
+            .table-wrap table, .table-wrap tbody { display: block; }
+            .table-wrap thead { display: none; }
+            .table-wrap tr {
+                display: grid; gap: 6px 12px; align-items: center;
+                background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow);
+                padding: 12px; margin-bottom: 12px;
             }
-            .table-wrap table th,
-            .table-wrap table td {
-                padding: 6px 8px;
+            .table-wrap table td { display: block; border: none; padding: 0; min-width: 0; }
+            .table-wrap table tr:hover td { background: none; }
+
+            #productsTable tr {
+                grid-template-columns: 96px minmax(0, 1fr);
+                grid-template-areas: "img name" "img price" "img cat" "img status" "qty qty" "act act";
             }
-            .table-img {
-                width: 32px;
-                height: 32px;
+            .td-img { grid-area: img; align-self: start; }
+            .td-name { grid-area: name; font-size: 1.05rem; }
+            .td-price { grid-area: price; font-weight: 700; color: var(--primary); }
+            .td-cat { grid-area: cat; color: var(--text-muted); font-size: 0.85rem; }
+            .td-status { grid-area: status; font-size: 0.85rem; }
+            .td-qty { grid-area: qty; }
+            .td-act { grid-area: act; }
+            .table-img { width: 96px; height: 112px; }
+
+            .table-wrap table td.td-qty {
+                display: flex; justify-content: space-between; align-items: center;
+                border-top: 1px solid var(--light-gray); padding-top: 10px; margin-top: 4px;
             }
+            .td-qty::before { content: "الكمية"; font-weight: 600; }
+            .stock-box button { width: 44px; height: 44px; }
+            .stock-box input { width: 72px; height: 44px; font-size: 16px; }
+
+            #categoriesTable tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name count" "act act"; }
+            .td-num { display: none !important; }
+            .td-count { grid-area: count; color: var(--text-muted); font-size: 0.85rem; }
+            .td-count::after { content: " منتج"; }
+
+            .table-actions { flex-wrap: nowrap; gap: 8px; }
+            .table-actions .btn {
+                flex: 1; min-height: 44px; font-size: 0.9rem; font-family: var(--font); font-weight: 600;
+                display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+                border: none; cursor: pointer;
+            }
+
+            /* Forms open as a bottom sheet with large controls */
+            .modal-overlay { align-items: flex-end; padding: 0; }
             .modal-box {
-                padding: 16px;
+                max-width: 640px; max-height: 92vh; max-height: 92dvh; margin: 0 auto;
+                border-radius: 18px 18px 0 0; padding: 16px 16px 0; overscroll-behavior: contain;
             }
+            .modal-box .form-row { grid-template-columns: 1fr; gap: 0; }
+            .modal-box .form-group input,
+            .modal-box .form-group select,
+            .modal-box .form-group textarea { font-size: 16px; min-height: 46px; }
+            .modal-box .modal-close { width: 44px; height: 44px; }
+            .modal-box .form-actions {
+                position: sticky; bottom: 0; background: var(--white); margin: 16px -16px 0;
+                padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+                border-top: 1px solid var(--light-gray);
+            }
+            .modal-box .form-actions .btn { flex: 1; min-height: 48px; font: 700 1rem var(--font); cursor: pointer; }
+            .modal-box .form-actions .btn-primary { border: none; }
+            .image-preview-area { gap: 14px; margin-top: 12px; }
+            .image-preview-area .preview-thumb { width: 80px; height: 80px; }
+            .image-preview-area .preview-thumb-wrap .remove-img { width: 28px; height: 28px; top: -10px; right: -10px; font-size: 0.8rem; }
         }
     </style>
 </head>
@@ -660,7 +706,6 @@
         <aside class="sidebar" id="sidebar">
             <div class="brand">
                 <span>Soie</span>
-                <button class="close-sidebar" id="closeSidebarBtn"><i class="fas fa-xmark"></i></button>
             </div>
             <nav>
                 <button class="nav-item active" data-section="dashboard"><i class="fas fa-chart-simple"></i> لوحة التحكم</button>
@@ -681,7 +726,6 @@
                 <div class="header-actions">
                     <span class="admin-badge" id="connBadge"><i class="fas fa-circle" style="color:#e67e22;font-size:0.6rem;"></i> جاري الاتصال...</span>
                     <span class="admin-badge"><i class="fas fa-user-shield"></i> مدير</span>
-                    <button class="hamburger-admin" id="hamburgerAdminBtn"><i class="fas fa-bars"></i></button>
                 </div>
             </header>
 
@@ -719,7 +763,7 @@
                         <h3>📊 ملخص سريع</h3>
                     </div>
                     <div style="padding:12px 0;color:var(--text-muted);">
-                        <p>مرحباً بك في لوحة تحكم Soie. يمكنك إدارة المنتجات والتصنيفات من القائمة الجانبية.</p>
+                        <p>مرحباً بك في لوحة تحكم Soie. يمكنك إدارة المنتجات والتصنيفات من القائمة.</p>
                     </div>
                 </div>
             </section>
@@ -751,6 +795,13 @@
             </section>
         </main>
     </div>
+
+    <!-- ===== PHONE BOTTOM BAR ===== -->
+    <nav class="bottom-nav">
+        <button type="button" class="nav-item active" data-section="dashboard"><i class="fas fa-chart-simple"></i> الرئيسية</button>
+        <button type="button" class="nav-item" data-section="products"><i class="fas fa-box"></i> المنتجات</button>
+        <button type="button" class="nav-item" data-section="categories"><i class="fas fa-tags"></i> التصنيفات</button>
+    </nav>
 
     <!-- ===== MODAL ===== -->
     <div class="modal-overlay" id="modalOverlay">
@@ -813,12 +864,10 @@
 
         // ===== DOM REFS =====
         const $ = id => document.getElementById(id);
-        const sidebar = $('sidebar');
-        const closeSidebarBtn = $('closeSidebarBtn');
-        const hamburgerAdminBtn = $('hamburgerAdminBtn');
         const modalOverlay = $('modalOverlay');
         const modalClose = $('modalClose');
         const modalCancelBtn = $('modalCancelBtn');
+        const modalBox = $('modalBox');
         const modalTitle = $('modalTitle');
         const modalBody = $('modalBody');
         const modalForm = $('modalForm');
@@ -827,6 +876,8 @@
         const toastMessage = $('toastMessage');
 
         // ===== HELPERS =====
+        // Built-in "no image" picture (works offline, no outside website)
+        const NO_IMAGE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="112"><rect width="100%" height="100%" fill="#f0ece6"/><path d="M28 72l14-18 10 12 7-8 11 14z" fill="#b8aea3"/><circle cx="60" cy="42" r="6" fill="#b8aea3"/></svg>');
         let fileCounter = 0;
 
         // Escape text before putting it inside HTML / attributes
@@ -919,9 +970,9 @@
             btn.addEventListener('click', () => {
                 const section = btn.dataset.section;
                 document.querySelectorAll('.nav-item[data-section]').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
+                document.querySelectorAll(`.nav-item[data-section="${section}"]`).forEach(b => b.classList.add('active'));
                 switchSection(section);
-                if (window.innerWidth <= 768) closeSidebar();
+                window.scrollTo(0, 0);
             });
         });
 
@@ -940,13 +991,6 @@
             if (section === 'products') renderProducts();
             if (section === 'categories') renderCategories();
         }
-
-        function openSidebar() { sidebar.classList.add('open'); }
-
-        function closeSidebar() { sidebar.classList.remove('open'); }
-
-        hamburgerAdminBtn.addEventListener('click', openSidebar);
-        closeSidebarBtn.addEventListener('click', closeSidebar);
 
         // ================================================================
         // TOAST
@@ -970,13 +1014,18 @@
             modalTitle.textContent = title;
             modalBody.innerHTML = html;
             modalSubmitBtn.textContent = submitText;
+            modalSubmitBtn.disabled = false;
+            modalBox.scrollTop = 0;
             modalOverlay.classList.add('active');
             document.body.style.overflow = 'hidden';
         }
 
+        let isSaving = false;
+
         function closeModal() {
+            if (isSaving) return; // don't lose the form in the middle of saving
             modalOverlay.classList.remove('active');
-            document.body.style.overflow = 'auto';
+            document.body.style.overflow = '';
             editingProductId = null;
             editingCategoryId = null;
             tempImageUrls = [];
@@ -1005,6 +1054,7 @@
                     products.push({ id: child.key, ...child.val() });
                 });
                 if (currentSection === 'products') renderProducts();
+                if (currentSection === 'categories') renderCategories();
                 if (currentSection === 'dashboard') renderDashboard();
                 updateStats();
             }, (err) => {
@@ -1035,7 +1085,8 @@
         function updateStats() {
             document.getElementById('statProducts').textContent = products.length;
             document.getElementById('statCategories').textContent = categories.length;
-            let wishlist = JSON.parse(localStorage.getItem('wishlist')) || [];
+            let wishlist = [];
+            try { wishlist = JSON.parse(localStorage.getItem('wishlist')) || []; } catch (e) {}
             document.getElementById('statWishlist').textContent = wishlist.length;
             document.getElementById('statStock').textContent = products.reduce((s, p) => s + (isTracked(p) ? p.quantity : 0), 0);
             document.getElementById('statOut').textContent = products.filter(p => isTracked(p) && p.quantity <= 0).length;
@@ -1068,19 +1119,19 @@
                 const statusColor = p.soldOut || out ? '#c0392b' : '#27ae60';
                 const level = out ? 'out' : tracked && p.quantity <= LOW_STOCK ? 'low' : '';
                 html += `<tr>
-                    <td><img src="${esc(img)}" alt="${esc(p.name)}" class="table-img" onerror="this.src='https://via.placeholder.com/48x48?text=No+Image'" /></td>
-                    <td><strong>${esc(p.name)}</strong></td>
-                    <td>${p.price} ج.م</td>
-                    <td>
+                    <td class="td-img"><img src="${esc(img) || NO_IMAGE}" alt="${esc(p.name)}" class="table-img" onerror="this.onerror=null;this.src=NO_IMAGE" /></td>
+                    <td class="td-name"><strong>${esc(p.name)}</strong></td>
+                    <td class="td-price">${Number(p.price) || 0} ج.م</td>
+                    <td class="td-qty">
                         <div class="stock-box ${level}">
                             <button type="button" data-id="${p.id}" data-step="-1" ${!tracked || p.quantity <= 0 ? 'disabled' : ''} aria-label="نقص">−</button>
                             <input type="number" min="0" step="1" data-id="${p.id}" value="${tracked ? p.quantity : ''}" placeholder="∞" aria-label="الكمية" />
                             <button type="button" data-id="${p.id}" data-step="1" aria-label="زيادة">+</button>
                         </div>
                     </td>
-                    <td>${esc(p.category) || 'غير مصنف'}</td>
-                    <td><span style="color:${statusColor};font-weight:600;">${status}</span></td>
-                    <td>
+                    <td class="td-cat">${esc(p.category) || 'غير مصنف'}</td>
+                    <td class="td-status"><span style="color:${statusColor};font-weight:600;">${status}</span></td>
+                    <td class="td-act">
                         <div class="table-actions">
                             <button class="btn btn-primary btn-sm" onclick="editProduct('${p.id}')"><i class="fas fa-pen"></i> تعديل</button>
                             <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')"><i class="fas fa-trash"></i> حذف</button>
@@ -1328,6 +1379,8 @@
             const filesToUpload = [...imageFiles];
             const keptImages = [...tempImageUrls];
 
+            if (isSaving) return;
+            isSaving = true;
             setSaving(true, 'جاري الحفظ...');
 
             try {
@@ -1367,6 +1420,7 @@
                     await withTimeout(database.ref('products').push(data), 15000, 'db-timeout');
                     showToast('تم إضافة المنتج بنجاح', 'success');
                 }
+                isSaving = false;
                 closeModal();
             } catch (err) {
                 console.error('Save product failed:', err);
@@ -1377,6 +1431,7 @@
                 else if (err.message) msg += ': ' + err.message;
                 showToast(msg, 'error');
             } finally {
+                isSaving = false;
                 modalSubmitBtn.disabled = false;
                 modalSubmitBtn.textContent = isEdit ? 'تحديث' : 'إضافة';
             }
@@ -1405,10 +1460,10 @@
             categories.forEach((c, i) => {
                 const count = products.filter(p => p.category === c.name).length;
                 html += `<tr>
-                    <td>${i + 1}</td>
-                    <td><strong>${esc(c.name)}</strong></td>
-                    <td>${count}</td>
-                    <td>
+                    <td class="td-num">${i + 1}</td>
+                    <td class="td-name"><strong>${esc(c.name)}</strong></td>
+                    <td class="td-count">${count}</td>
+                    <td class="td-act">
                         <div class="table-actions">
                             <button class="btn btn-primary btn-sm" onclick="editCategory('${c.id}')"><i class="fas fa-pen"></i> تعديل</button>
                             <button class="btn btn-danger btn-sm" onclick="deleteCategory('${c.id}')"><i class="fas fa-trash"></i> حذف</button>
@@ -1454,30 +1509,45 @@
             const isEditCat = !!editingCategoryId;
             const editCatId = editingCategoryId;
 
+            if (isSaving) return;
+            isSaving = true;
             modalSubmitBtn.disabled = true;
             modalSubmitBtn.innerHTML = '<span class="spinner"></span> جاري الحفظ...';
 
             try {
                 if (isEditCat) {
-                    await withTimeout(database.ref(`categories/${editCatId}`).update({ name }), 15000, 'db-timeout');
+                    // rename the category and move its products in one write
+                    const oldName = categories.find(c => c.id === editCatId)?.name;
+                    const updates = { [`categories/${editCatId}/name`]: name };
+                    products.filter(p => oldName && p.category === oldName)
+                        .forEach(p => { updates[`products/${p.id}/category`] = name; });
+                    await withTimeout(database.ref().update(updates), 15000, 'db-timeout');
                     showToast('تم تحديث التصنيف', 'success');
                 } else {
                     await withTimeout(database.ref('categories').push({ name }), 15000, 'db-timeout');
                     showToast('تم إضافة التصنيف', 'success');
                 }
+                isSaving = false;
                 closeModal();
             } catch (err) {
                 console.error(err);
                 showToast(err.code === 'db-timeout' ? 'تعذر الاتصال بقاعدة البيانات' : 'خطأ في الحفظ: ' + (err.message || ''), 'error');
             } finally {
+                isSaving = false;
                 modalSubmitBtn.disabled = false;
                 modalSubmitBtn.textContent = isEditCat ? 'تحديث' : 'إضافة';
             }
         }
 
         window.deleteCategory = function(id) {
-            if (!confirm('هل أنت متأكد من حذف هذا التصنيف؟')) return;
-            database.ref(`categories/${id}`).remove()
+            const c = categories.find(x => x.id === id);
+            if (!c) return;
+            const linked = products.filter(p => p.category === c.name);
+            const note = linked.length ? `\n${linked.length} منتج سيصبح "غير مصنف".` : '';
+            if (!confirm('هل أنت متأكد من حذف هذا التصنيف؟' + note)) return;
+            const updates = { [`categories/${id}`]: null };
+            linked.forEach(p => { updates[`products/${p.id}/category`] = ''; });
+            database.ref().update(updates)
                 .then(() => showToast('تم حذف التصنيف', 'success'))
                 .catch(() => showToast('خطأ في الحذف', 'error'));
         };
@@ -1488,7 +1558,6 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 if (modalOverlay.classList.contains('active')) closeModal();
-                if (sidebar.classList.contains('open')) closeSidebar();
             }
         });
 
