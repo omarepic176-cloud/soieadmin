@@ -19,7 +19,7 @@
 
     <style>
         /* ================================================================
-                   ADMIN STYLES – No Orders
+                   ADMIN STYLES
                    ================================================================ */
         :root {
             --primary: #6b3e2a;
@@ -332,6 +332,21 @@
             font-size: 0.7rem;
             border-radius: 6px;
         }
+
+        /* Stock stepper */
+        .stock-box { display: inline-flex; align-items: center; gap: 4px; direction: ltr; }
+        .stock-box button {
+            width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--mid-gray);
+            background: var(--white); font-size: 1.2rem; font-weight: 700; cursor: pointer; color: var(--primary);
+        }
+        .stock-box button:hover:not(:disabled) { background: var(--light-gray); }
+        .stock-box button:disabled { opacity: 0.35; cursor: not-allowed; }
+        .stock-box input {
+            width: 64px; height: 34px; text-align: center; border: 1px solid var(--mid-gray);
+            border-radius: 8px; font-family: var(--font); font-weight: 700; font-size: 0.95rem;
+        }
+        .stock-box.low input { border-color: #e67e22; background: #fef5e7; }
+        .stock-box.out input { border-color: #c0392b; background: #fdedec; }
 
         /* Modal */
         .modal-overlay {
@@ -688,6 +703,16 @@
                         <div class="stat-number" id="statWishlist">0</div>
                         <div class="stat-label">إجمالي المفضلة</div>
                     </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fas fa-cubes"></i></div>
+                        <div class="stat-number" id="statStock">0</div>
+                        <div class="stat-label">إجمالي القطع بالمخزون</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i class="fas fa-triangle-exclamation"></i></div>
+                        <div class="stat-number" id="statOut">0</div>
+                        <div class="stat-label">منتجات نفدت</div>
+                    </div>
                 </div>
                 <div class="panel">
                     <div class="panel-header">
@@ -781,6 +806,10 @@
         let editingCategoryId = null;
         let tempImageUrls = [];
         let imageFiles = [];
+        let originalQuantity = '';
+        let isRendering = false;
+        const LOW_STOCK = 3;
+        const isTracked = p => typeof p.quantity === 'number';
 
         // ===== DOM REFS =====
         const $ = id => document.getElementById(id);
@@ -1008,6 +1037,8 @@
             document.getElementById('statCategories').textContent = categories.length;
             let wishlist = JSON.parse(localStorage.getItem('wishlist')) || [];
             document.getElementById('statWishlist').textContent = wishlist.length;
+            document.getElementById('statStock').textContent = products.reduce((s, p) => s + (isTracked(p) ? p.quantity : 0), 0);
+            document.getElementById('statOut').textContent = products.filter(p => isTracked(p) && p.quantity <= 0).length;
         }
 
         // ================================================================
@@ -1028,15 +1059,25 @@
                 return;
             }
             let html = `<table>
-                <thead><tr><th>الصورة</th><th>الاسم</th><th>السعر</th><th>التصنيف</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>`;
+                <thead><tr><th>الصورة</th><th>الاسم</th><th>السعر</th><th>الكمية</th><th>التصنيف</th><th>الحالة</th><th>الإجراءات</th></tr></thead><tbody>`;
             products.forEach(p => {
                 const img = p.images && p.images.length ? p.images[0] : '';
-                const status = p.soldOut ? 'غير متوفر' : 'متوفر';
-                const statusColor = p.soldOut ? '#c0392b' : '#27ae60';
+                const tracked = isTracked(p);
+                const out = tracked && p.quantity <= 0;
+                const status = p.soldOut ? 'موقوف يدوياً' : out ? 'نفد المخزون' : 'متوفر';
+                const statusColor = p.soldOut || out ? '#c0392b' : '#27ae60';
+                const level = out ? 'out' : tracked && p.quantity <= LOW_STOCK ? 'low' : '';
                 html += `<tr>
                     <td><img src="${esc(img)}" alt="${esc(p.name)}" class="table-img" onerror="this.src='https://via.placeholder.com/48x48?text=No+Image'" /></td>
                     <td><strong>${esc(p.name)}</strong></td>
                     <td>${p.price} ج.م</td>
+                    <td>
+                        <div class="stock-box ${level}">
+                            <button type="button" data-id="${p.id}" data-step="-1" ${!tracked || p.quantity <= 0 ? 'disabled' : ''} aria-label="نقص">−</button>
+                            <input type="number" min="0" step="1" data-id="${p.id}" value="${tracked ? p.quantity : ''}" placeholder="∞" aria-label="الكمية" />
+                            <button type="button" data-id="${p.id}" data-step="1" aria-label="زيادة">+</button>
+                        </div>
+                    </td>
                     <td>${esc(p.category) || 'غير مصنف'}</td>
                     <td><span style="color:${statusColor};font-weight:600;">${status}</span></td>
                     <td>
@@ -1048,8 +1089,45 @@
                 </tr>`;
             });
             html += `</tbody></table>`;
+            const active = document.activeElement;
+            const typing = active && active.matches('.stock-box input') ? { id: active.dataset.id, value: active.value } : null;
+            isRendering = true;
             container.innerHTML = html;
+            if (typing) {
+                const input = container.querySelector(`.stock-box input[data-id="${typing.id}"]`);
+                if (input) { input.value = typing.value; input.focus(); }
+            }
+            isRendering = false;
         }
+
+        // ===== STOCK: + / − / type a number =====
+        function stockError(err) {
+            console.error('Stock update failed:', err);
+            showToast('تعذر تحديث الكمية: ' + (err.code || err.message), 'error');
+        }
+
+        document.getElementById('productsTable').addEventListener('click', (e) => {
+            const btn = e.target.closest('.stock-box button');
+            if (!btn) return;
+            const step = Number(btn.dataset.step);
+            // transaction = safe even if a customer orders at the same moment
+            database.ref(`products/${btn.dataset.id}/quantity`)
+                .transaction(current => Math.max(0, (current || 0) + step))
+                .catch(stockError);
+        });
+
+        document.getElementById('productsTable').addEventListener('change', (e) => {
+            if (isRendering || !e.target.matches('.stock-box input')) return;
+            const value = Number(e.target.value);
+            if (e.target.value === '' || !Number.isInteger(value) || value < 0) {
+                showToast('أدخل رقماً صحيحاً (0 أو أكثر)', 'error');
+                renderProducts();
+                return;
+            }
+            database.ref(`products/${e.target.dataset.id}/quantity`).set(value)
+                .then(() => showToast('تم تحديث الكمية', 'success'))
+                .catch(stockError);
+        });
 
         // Add Product
         document.getElementById('addProductBtn').addEventListener('click', () => {
@@ -1074,6 +1152,10 @@
                             ${categoryOptions}
                         </select>
                     </div>
+                </div>
+                <div class="form-group">
+                    <label>الكمية المتاحة</label>
+                    <input type="number" id="prodQuantity" min="0" step="1" value="" required />
                 </div>
                 <div class="form-group">
                     <label>الوصف</label>
@@ -1114,6 +1196,7 @@
             const p = products.find(x => x.id === id);
             if (!p) return;
             editingProductId = id;
+            originalQuantity = isTracked(p) ? String(p.quantity) : '';
             tempImageUrls = [...(p.images || [])];
             imageFiles = [];
 
@@ -1140,6 +1223,10 @@
                             ${categoryOptions}
                         </select>
                     </div>
+                </div>
+                <div class="form-group">
+                    <label>الكمية المتاحة</label>
+                    <input type="number" id="prodQuantity" min="0" step="1" value="${isTracked(p) ? p.quantity : ''}"  />
                 </div>
                 <div class="form-group">
                     <label>الوصف</label>
@@ -1222,6 +1309,15 @@
             const soldOut = document.getElementById('prodStatus').value === 'true';
             const collection = document.getElementById('prodCollection').value.trim();
 
+            const quantityText = document.getElementById('prodQuantity').value.trim();
+            const quantity = quantityText === '' ? null : Number(quantityText);
+            const quantityChanged = !editingProductId || quantityText !== originalQuantity;
+
+            if (quantity !== null && (!Number.isInteger(quantity) || quantity < 0)) {
+                showToast('الكمية يجب أن تكون رقماً صحيحاً', 'error');
+                return;
+            }
+
             if (!name || isNaN(price) || price < 0) {
                 showToast('يرجى ملء جميع الحقول المطلوبة', 'error');
                 return;
@@ -1259,6 +1355,9 @@
                     images: finalImages,
                     updatedAt: firebase.database.ServerValue.TIMESTAMP
                 };
+
+                // Only write stock if the admin changed it, so new orders are not overwritten
+                if (quantityChanged) data.quantity = quantity;
 
                 if (isEdit) {
                     await withTimeout(database.ref(`products/${editId}`).update(data), 15000, 'db-timeout');
@@ -1402,3 +1501,4 @@
 
 </body>
 </html>
+
